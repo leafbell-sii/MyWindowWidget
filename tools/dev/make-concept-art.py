@@ -1,10 +1,10 @@
-"""Generates the card art used by the concept themes (Christmas, Cafe, Sunset).
+"""Generates the card art used by the concept themes (Christmas, Cafe, Sunset, Lofi).
 
 Writes into MyWindowWidget/@Resources/Images/<Theme>/:
   Texture.png  seamless tile, transparent with soft detail. Drawn over the
                card colour (ColorBg) so opacity / hover keep working.
   Trim.png     horizontal tile for the top edge of the card (string lights,
-               cafe awning, power lines). Its height must match CardTrimH in the theme.
+               cafe awning, power lines, track lights). Its height must match CardTrimH in the theme.
 
 Everything is drawn at SS x size and downsampled for anti-aliasing.
 Seeded, so re-running gives the same files.
@@ -270,6 +270,74 @@ def sunset_trim(path):
     finish(img, path)
 
 
+# ---------------------------------------------------------------- Lofi
+
+NEON = (255, 102, 214)
+SKY = (96, 120, 255)
+
+
+def lofi_texture(path):
+    # Night room: cool window light falling from the top, one soft magenta
+    # light patch slanting across (the spotlights on the wall) and a few
+    # faint city lights. Kept quiet so small text stays easy to read.
+    # Like Sunset it is taller than any card and only seamless across.
+    W, H = 420, 1200
+    img = canvas(W, H)
+    glow_h = 200
+    row = Image.new('RGBA', (W * SS, 1))
+    for y in range(glow_h * SS):
+        u = y / (glow_h * SS)
+        row.paste(SKY + (int(46 * (1 - u) ** 2),), (0, 0, W * SS, 1))
+        img.paste(row, (0, y))
+    # Slanted light patches: blurred parallelograms, wrapped across.
+    beam = canvas(W, H)
+    bd = ImageDraw.Draw(beam)
+    for x0, y0, w, h, a in ((250, 24, 90, 150, 30), (40, 360, 70, 120, 20), (300, 760, 80, 140, 18)):
+        def para(px, py, w=w, h=h, a=a):
+            sk = h * 0.55
+            bd.polygon([(px * SS, py * SS), ((px + w) * SS, py * SS),
+                        ((px + w - sk) * SS, (py + h) * SS), ((px - sk) * SS, (py + h) * SS)], fill=NEON + (a,))
+        for dx in (-W, 0, W):
+            para(x0 + dx, y0)
+    beam = beam.filter(ImageFilter.GaussianBlur(14 * SS))
+    img = Image.alpha_composite(img, beam)
+    # City lights: tiny specks, most of them near the top.
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(2200)
+    for _ in range(46):
+        x, y = rnd.uniform(0, W) * SS, rnd.betavariate(1.0, 2.6) * 700 * SS
+        r = rnd.uniform(0.5, 1.1) * SS
+        col = rnd.choice([(255, 255, 255), (255, 150, 230), (140, 220, 255), (200, 190, 255)])
+        a = rnd.randint(26, 60)
+        wrapped(lambda px, py: d.ellipse([px - r, py - r, px + r, py + r], fill=col + (a,)), W * SS, H * SS, x, y)
+    finish(img.crop((0, 0, W * SS, H * SS)), path)
+
+
+def lofi_trim(path):
+    # Ceiling track light: a dark rail along the top edge with two small
+    # spotlights whose magenta tips glow downwards. One tile spans the
+    # widest card. H must match CardTrimH.
+    W, H = 420, 12
+    img = canvas(W, H)
+    glow = canvas(W, H)
+    d = ImageDraw.Draw(img)
+    g = ImageDraw.Draw(glow)
+    rail = (8, 6, 26, 235)
+    d.rectangle([0, 0, W * SS, 2.2 * SS], fill=rail)
+    d.line([(0, 2.4 * SS), (W * SS, 2.4 * SS)], fill=(170, 140, 255, 70), width=max(1, int(0.5 * SS)))
+    for cx in (120, 330):
+        # Soft cone of light under the lamp.
+        g.polygon([((cx - 2.5) * SS, 7 * SS), ((cx + 2.5) * SS, 7 * SS), ((cx + 13) * SS, H * SS * 1.6),
+                   ((cx - 13) * SS, H * SS * 1.6)], fill=NEON + (70,))
+        g.ellipse([(cx - 6) * SS, 4 * SS, (cx + 6) * SS, 11 * SS], fill=NEON + (150,))
+        # Stem and lamp body.
+        d.rectangle([(cx - 0.6) * SS, 2 * SS, (cx + 0.6) * SS, 3.4 * SS], fill=rail)
+        d.rounded_rectangle([(cx - 2.6) * SS, 3.2 * SS, (cx + 2.6) * SS, 7.4 * SS], radius=0.8 * SS, fill=rail)
+        d.ellipse([(cx - 2.2) * SS, 6.2 * SS, (cx + 2.2) * SS, 8.4 * SS], fill=(255, 190, 240, 255))
+    glow = glow.filter(ImageFilter.GaussianBlur(2.2 * SS))
+    finish(Image.alpha_composite(glow, img), path)
+
+
 if __name__ == '__main__':
     christmas_texture(os.path.join(ROOT, 'Christmas', 'Texture.png'))
     christmas_trim(os.path.join(ROOT, 'Christmas', 'Trim.png'))
@@ -277,3 +345,5 @@ if __name__ == '__main__':
     cafe_trim(os.path.join(ROOT, 'Cafe', 'Trim.png'))
     sunset_texture(os.path.join(ROOT, 'Sunset', 'Texture.png'))
     sunset_trim(os.path.join(ROOT, 'Sunset', 'Trim.png'))
+    lofi_texture(os.path.join(ROOT, 'Lofi', 'Texture.png'))
+    lofi_trim(os.path.join(ROOT, 'Lofi', 'Trim.png'))

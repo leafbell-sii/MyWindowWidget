@@ -28,9 +28,9 @@ MyWindowWidget/              스킨 루트 (= Rainmeter config 루트, 패키지
     Variables.inc            공용 설정. Theme/BgAlpha/Use24h 등. Clock의 설정 화면이 여기에 씀
     Styles.inc               공용 MeterStyle (StyleCard, StyleTitle, StyleValue ...)
     Themes/*.inc             테마 (ColorBgRGB + 나머지 R,G,B,A). ThemeList에 등록
-                             Christmas/Cafe/Sunset은 폰트·카드 그림까지 정하는 컨셉 테마
+                             Christmas/Cafe/Sunset/Lofi는 폰트·카드 그림까지 정하는 컨셉 테마
     CardArt.inc              카드 그림 미터 (각 스킨 [MeterBg]에서 @Include)
-    Fonts/                   번들 폰트 (Jua, Gaegu, Emilys Candy, Gowun Dodum, Gowun Batang) + *-OFL.txt
+    Fonts/                   번들 폰트 (Jua, Gaegu, Emilys Candy, Gowun Dodum, Gowun Batang, Outfit TF) + *-OFL.txt
     Images/<테마>/           Texture.png, Trim.png (make-concept-art.py로 생성)
     Secrets.inc              실제 iCal 주소 (git 제외) / Secrets.example.inc 템플릿
     Cache/                   런타임 캐시 (calN.ics, NetToday.txt, tasks.*, weather.txt,
@@ -43,7 +43,8 @@ MyWindowWidget/              스킨 루트 (= Rainmeter config 루트, 패키지
 vendor/WebNowPlaying/        플러그인 DLL 32/64bit (v3.0.0-alpha.5, sha256은 SOURCE.md)
 tools/build-rmskin.ps1       dist/MyWindowWidget_<버전>.rmskin 생성
 tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
-                             font-metrics.py, make-concept-art.py (Pillow/fontTools 필요)
+                             font-metrics.py, make-concept-art.py,
+                             make-tabular-font.py (Pillow/fontTools 필요)
 ```
 
 - 모든 스킨은 `Group=MyWindowWidget`입니다. Clock의 설정 화면은 값을 바꾼 뒤 `!RefreshGroup MyWindowWidget`으로 전체를 새로고침합니다.
@@ -156,6 +157,11 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
 - **Sunset 테마 (2026-11-18, 사용자 배경화면에 맞춤)**: 역광 노을 사진에 맞춰 실루엣 같은 적갈색 카드 + 크림색 글자 + 앰버 강조색. 그림은 위에서 번지는 햇빛(세로 그라디언트, 텍스처 타일 높이 1200이라 아래로 반복되지 않음)·보케·잎, 띠는 전깃줄 두 줄과 새 한 마리(타일 폭 420 = 가장 넓은 카드).
   - 숫자 폰트 Gowun Batang Bold는 원본이 8 MB라 `pyftsubset`으로 라틴·문장부호·°만 남겼습니다(35 KB). OFL에 Reserved Font Name이 없어 이름을 그대로 둡니다. `FontFaceNum`(StyleValue)에 한글이 들어가면 대체 폰트로 그려지니 주의합니다.
   - 본문 Gowun Dodum(7 MB)은 한글 일정 제목 때문에 전체를 넣었습니다. 웨이트가 하나라 `FontWeightTitle=400`.
+- **Lofi 테마 (2026-11-21, 사용자 배경화면에 맞춤)**: 남보라 밤 방 + 분홍 네온 조명 그림에 맞춰 짙은 남색 카드, 라벤더 글자, 네온 핑크 강조, 모니터 빛 시안은 캘린더 2번 색. "실사용 체감"을 위해 정한 것:
+  - 경고색은 앰버입니다. 강조색(핑크)과 붉은 경고가 헷갈리지 않게.
+  - 본문 폰트는 Segoe UI 그대로(작은 크기에서 힌팅이 좋고 한글은 맑은 고딕으로 대체). 숫자만 Outfit SemiBold.
+  - Rainmeter는 OpenType 기능(`tnum`)을 켤 수 없어 비례 숫자 폰트는 시계가 매초 흔들립니다. `tools/dev/make-tabular-font.py`로 cmap의 0-9를 `.tf` 글리프로 돌리고 패밀리 이름을 `Outfit TF`로 바꿨습니다(OFL, Reserved Font Name 없음). 후보 중 tnum이 있던 것: Outfit, Exo 2, Space Grotesk.
+  - 그림은 아주 옅게(텍스처 알파 20~60): 위쪽 창빛 그라디언트, 흐린 분홍 평행사변형 조명, 도시 불빛 점. 띠(높이 12)는 어두운 레일 + 분홍 스포트라이트 2개.
 - **곡 제목**은 marquee 대신 말줄임(…)으로 처리합니다(CPU 목표).
 - **진행 바**는 클릭으로만 탐색합니다. Rainmeter에 마우스 이동 이벤트가 없습니다.
 - **네트워크 "Today"**는 `Cumulative=1` 대신 Lua로 직접 합산합니다. 어댑터가 바뀌어도 값이 튀지 않습니다.

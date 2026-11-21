@@ -179,8 +179,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Documents\
 **Clock** 카드 오른쪽 위의 **설정** 버튼을 누르면 카드가 설정 화면으로 바뀝니다. 아래 항목을 클릭으로 바꿀 수 있고, 모든 MyWindowWidget 위젯에 바로 반영됩니다. 오른쪽 위 **✕**를 누르면 시계로 돌아갑니다.
 설정 화면은 아래 카드를 덮기 때문에, 열려 있는 동안은 **항상 위**(Topmost)로 표시되고 닫으면 원래대로 돌아갑니다.
 
-- **Theme**: Brown / Slate / Forest / Mono / Christmas / Cafe / Sunset
-  - **Christmas**, **Cafe**, **Sunset**은 색뿐 아니라 폰트와 카드 배경 그림까지 바꾸는 컨셉 테마입니다(아래 "컨셉 테마").
+- **Theme**: Brown / Slate / Forest / Mono / Christmas / Cafe / Sunset / Lofi
+  - **Christmas**, **Cafe**, **Sunset**, **Lofi**는 색뿐 아니라 폰트와 카드 배경 그림까지 바꾸는 컨셉 테마입니다(아래 "컨셉 테마").
 - **Opacity**: 카드 불투명도 70% / 85% / 100%
 - **24-hour clock**: 24시간제 켜기·끄기
 - **Show seconds**: 초 표시 켜기·끄기
@@ -248,6 +248,7 @@ ColorCal1=214,154,96,255
 | Christmas | Emilys Candy | Jua (한글 지원) | 짙은 초록 + 은은한 눈송이, 위쪽에 꼬마전구 줄 |
 | Cafe | Gaegu Bold | Gaegu (한글 지원, 손글씨) | 라떼색 종이 결 + 커피잔 자국·원두, 위쪽에 줄무늬 차양 |
 | Sunset | Gowun Batang Bold (라틴 글자만) | Gowun Dodum (한글 지원) | 노을빛 적갈색 + 위에서 번지는 햇빛·보케·떨어지는 잎, 위쪽에 전깃줄과 새 |
+| Lofi | Outfit TF (고정폭 숫자, 라틴 글자만) | Segoe UI (작은 글자가 선명함) | 밤의 남보라 + 위에서 드는 창빛·비스듬한 분홍 조명·도시 불빛, 위쪽에 레일 조명. 강조색은 네온 핑크, 경고는 앰버 |
 
 ```ini
 ; 폰트: @Resources\Fonts 안의 .ttf/.otf는 자동으로 로드됩니다. 파일 이름이 아닌 글꼴 이름을 씁니다.
@@ -340,6 +341,6 @@ tools/            build-rmskin.ps1, dev/ (로그·스크린샷·폰트 메트릭
 ## 크레딧
 
 - [WebNowPlaying-Rainmeter](https://github.com/keifufu/WebNowPlaying-Rainmeter) © keifufu — MIT License. 전문은 패키지에 포함된 `@Resources\Licenses\WebNowPlaying.txt`에 있습니다.
-- 폰트: [Jua](https://fonts.google.com/specimen/Jua), [Gaegu](https://fonts.google.com/specimen/Gaegu), [Emilys Candy](https://fonts.google.com/specimen/Emilys+Candy) — SIL Open Font License 1.1. 전문은 `@Resources\Fonts\*-OFL.txt`에 있습니다.
+- 폰트: [Jua](https://fonts.google.com/specimen/Jua), [Gaegu](https://fonts.google.com/specimen/Gaegu), [Emilys Candy](https://fonts.google.com/specimen/Emilys+Candy), [Gowun Dodum](https://fonts.google.com/specimen/Gowun+Dodum), [Gowun Batang](https://fonts.google.com/specimen/Gowun+Batang), [Outfit](https://fonts.google.com/specimen/Outfit)(숫자를 고정폭으로 바꾼 `Outfit TF`) — SIL Open Font License 1.1. 전문은 `@Resources\Fonts\*-OFL.txt`에 있습니다.
 - 날씨: [Open-Meteo](https://open-meteo.com/) — 데이터는 CC BY 4.0(위젯에서는 날씨 툴팁에 출처 표시). 지역 이름: [BigDataCloud](https://www.bigdatacloud.com/) 무료 역지오코딩 API.
 - MyWindowWidget: MIT License © 2026 leafbell-sii. 저장소 루트의 `LICENSE`, 패키지에서는 `@Resources\Licenses\MyWindowWidget.txt`에 있습니다.
