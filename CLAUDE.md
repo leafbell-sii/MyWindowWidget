@@ -101,7 +101,7 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
 - **WebNowPlaying `Cover`**: 커버가 없으면 문자열 대신 `"0"`을 돌려줍니다. 그래서 `MeasureCoverPath`로 `^0$`를 빈 값으로 바꿔 씁니다.
 - **`!WriteKeyValue`는 없는 파일을 만들지 못합니다.**
 - **`!DeactivateConfig`·`!Refresh`·`!Move`·`!CommandMeasure`를 로드되지 않은 스킨에 쓰면 로그에 오류나 경고가 남습니다.**
-  - 그래서 스킨끼리 서로를 켜고 끄는 설계는 피했습니다.
+  - 그래서 스킨끼리 서로를 켜고 끄는 설계는 피했습니다. 예외인 Clock 설정의 위젯 스위치는 실제 상태를 뒤집는 `!ToggleConfig`를 씁니다(꺼진 스킨에도 경고 없음, 2026-11-18 확인).
 - **Hidden 미터의 `[Meter:H]`는 0입니다.** 그래서 `[숨길 수 있는 미터:YH]`에 기대는 CardH는 그 미터가 보일 때 커집니다.
   - 옛 Music 카드가 곡이 잡히면 커지던 원인(2026-11-17): 대기 상태에서 숨긴 시간 줄(`MeterTimes`)이 보이면서 +17px, 일본어·한글 제목이 대체 폰트로 그려지며 줄 높이 +4px.
   - 그래서 Music은 모든 위치를 변수로 계산하고(R/YH 상대 위치 없음), 화면별 컨테이너에 넣었습니다. 높이가 내용에 따라 변하면 안 되는 카드는 이렇게 합니다.
@@ -192,6 +192,10 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
   - 상태에 따른 표시(커버, 재생/일시정지 아이콘, 진행 바, 반복 1)는 IfAction이 아니라 Lua가 화면을 보고 정합니다. 화면 그룹을 보이면 둘 다 보이는 문제를 피하려는 것입니다.
 - **펼친 카드는 Topmost**: Music 펼침과 Clock 설정 화면은 아래 카드를 덮으므로 열려 있는 동안 `!ZPos 1`, 닫으면 사용자의 원래 값으로 되돌립니다(ZOrder.lua). 원래 값이 이미 1 이상이면 건드리지 않습니다.
   - 그동안은 다른 앱 창 위에도 뜹니다. 위젯끼리만 올리는 방법은 외부 플러그인 없이는 찾지 못했습니다.
+- **위젯 켜기/끄기 (2026-11-18, 사용자 요청)**: Clock 설정 화면의 Widgets 구역(2열 스위치). System·Network·Music·Calendar·Tasks만 있고, 설정이 들어 있는 Clock은 뺐습니다.
+  - 상태의 기준은 Rainmeter.ini의 `Active`입니다(Variables.inc에 쓰지 않음, 전체 새로고침 없음). 설정 화면이 열려 있는 동안 매 업데이트마다 다시 읽어 트레이·관리 창 변경도 반영합니다.
+  - Music을 6회 껐다 켜도 WebNowPlaying 충돌은 없었습니다(2026-11-18).
+  - 위젯이 꺼진 상태에서 screenshot-skins.ps1을 돌리면 `!ZPos` 경고가 남으니 `-Configs`로 켜진 것만 넘깁니다.
 - **라이선스**: MIT (© 2026 leafbell-sii). WebNowPlaying(MIT) 고지는 패키지에 함께 넣습니다.
 
 ## 남은 일 / 아이디어
@@ -199,7 +203,7 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
 - `.rmskin` **실제 설치 테스트**: 다른 PC, 또는 junction을 해제한 상태에서 해야 합니다.
 - **이번 개편(2026-11-17) 미검증 항목**
   - 날씨: 위치 서비스가 꺼진 경우(`Location off`) 화면 — 이 PC 설정을 바꿀 수 없어 확인 못 함. 여러 줄 툴팁(Lua에서 `\r\n`)이 실제로 줄바꿈되는지.
-  - 마우스로 직접 누르는 것(설정 버튼 hover, ✕, 동기화 버튼, 날씨 클릭)은 bang으로만 확인했습니다.
+  - 마우스로 직접 누르는 것(설정 버튼 hover, ✕, 동기화 버튼, 날씨 클릭, 위젯 스위치)은 bang으로만 확인했습니다.
   - 테마별(특히 Christmas, 기본 테마) Clock/System 모양은 Cafe에서만 봤습니다.
 - **Tasks 미검증 항목**: 입력창(InputText)이 열린 모양과 위치(DPI 재정의 환경, `!SetOption Y`로 구역마다 옮기는 것 포함)는 아직 확인하지 못했습니다.
   - 단일 카드 개편 후(2026-11-17) 확인한 것: 실제 계정 fetch와 정렬, 2구역 표시, 가짜 캐시로 5개 목록 페이지 전환·`+N more`·하위 할 일. 추가·완료는 개편 후 다시 해 보지 않았습니다.

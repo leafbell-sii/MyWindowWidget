@@ -25,6 +25,7 @@
    - 이전 버전을 다시 설치할 때 기존 폴더는 `Skins\@Backup`으로 옮겨집니다.
    - 내가 넣어 둔 값(iCal 주소, `Variables.inc` 설정)은 새 버전에 그대로 옮겨집니다.
 3. 설치가 끝나면 Clock이 바로 뜹니다. 나머지 위젯은 이렇게 켭니다:
+   - Clock 카드의 **설정** 버튼 → **Widgets**에서 원하는 위젯의 스위치를 켜기
    - 작업 표시줄 트레이의 Rainmeter 아이콘 → **MyWindowWidget** → 원하는 위젯(`System.ini` 등) 클릭
    - 또는 Rainmeter **관리(Manage)** 창 → `MyWindowWidget` 폴더 → 위젯 선택 → **Load**
 
@@ -185,8 +186,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Documents\
 - **Show seconds**: 초 표시 켜기·끄기
 - **Week starts on**: 달력 시작 요일 Mon / Sun
 - **Temperature**: 날씨 기온 단위 °C / °F
+- **Widgets**: System / Network / Music / Calendar / Tasks 켜기·끄기
+  - 설정이 들어 있는 Clock은 끌 수 없습니다.
+  - 껐다 켜도 위치는 그대로이고, 켜짐 상태는 Rainmeter가 기억합니다. 트레이 메뉴나 관리 창에서 바꿔도 스위치에 반영됩니다.
 
-선택한 값은 `@Resources\Variables.inc`에 저장됩니다. 값을 바꾸면 위젯 전체가 새로고침되고, Clock 카드는 설정 화면 그대로 다시 열립니다.
+**Widgets**를 뺀 값은 `@Resources\Variables.inc`에 저장됩니다. 값을 바꾸면 위젯 전체가 새로고침되고, Clock 카드는 설정 화면 그대로 다시 열립니다. **Widgets** 스위치는 해당 위젯만 바로 켜고 끕니다.
 
 ### 직접 고치기
 

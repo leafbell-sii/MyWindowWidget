@@ -21,18 +21,31 @@
 --  each @Resources\Themes\<Name>.inc listed in ThemeList, so a
 --  new theme only needs its file and a ThemeList entry.
 --
+--  Widget switches load / unload the other skins (!ToggleConfig).
+--  Rainmeter itself remembers which skins are on: the switches show
+--  Active from Rainmeter.ini, re-read every update while the
+--  settings view is open, so a change made from the tray or the
+--  Manage window shows up too. Nothing goes to Variables.inc and
+--  no refresh is needed.
+--
 --  Bangs: OpenSettings(), CloseSettings(), SetTheme(i),
 --         SetAlpha(a), Toggle('Use24h'|'ShowSeconds'),
---         SetWeekStart('Mon'|'Sun'), SetTempUnit('C'|'F')
+--         SetWeekStart('Mon'|'Sun'), SetTempUnit('C'|'F'),
+--         ToggleWidget(name)
 -- =============================================================
 
 local MAX_THEMES = 8   -- two rows of four swatches in Clock.ini
 local ALPHAS = { 178, 217, 255 }   -- 70% / 85% / 100%
+-- Config <root>\<name> with the file <name>.ini; each has a switch
+-- MeterWg<name> in Clock.ini. The Clock is not listed: it holds
+-- these settings, so turning it off would leave no way back.
+local WIDGETS = { 'System', 'Network', 'Music', 'Calendar', 'Tasks' }
 
 local themes = {}
 local c = {}       -- colours
 local g = {}       -- geometry
 local view = 'clock'
+local widgetOn = {}
 local ZOrder
 
 local function var(name, default) return SKIN:GetVariable(name, default or '') end
@@ -79,6 +92,41 @@ local function toggle(meter, on)
     cx, r, knobR, on and c.onAccent or c.secondary))
 end
 
+local function widgetConfig(name) return var('ROOTCONFIG') .. '\\' .. name end
+
+-- Reads Active of each widget from Rainmeter.ini (UTF-16 LE; the
+-- names are ASCII, so dropping the zero bytes is enough). 0 = off,
+-- any other number = the loaded .ini. A widget without a readable
+-- value keeps its state, in case Rainmeter is writing the file.
+-- Returns true when something changed.
+local function readWidgets()
+  local f = io.open(var('SETTINGSPATH') .. 'Rainmeter.ini', 'rb')
+  if not f then return false end
+  local s = f:read('*a')
+  f:close()
+  s = s:gsub('%z', '')
+  local changed = false
+  for _, name in ipairs(WIDGETS) do
+    local config = widgetConfig(name):gsub('%p', '%%%0')
+    local section = s:match('%[' .. config .. '%]([^%[]*)')
+    local active = section and section:match('[\r\n]Active=(%d+)')
+    local on = widgetOn[name] or false
+    if active then on = active ~= '0' end
+    if on ~= widgetOn[name] then
+      widgetOn[name] = on
+      changed = true
+    end
+  end
+  return changed
+end
+
+local function drawWidgets()
+  for _, name in ipairs(WIDGETS) do
+    toggle('MeterWg' .. name, widgetOn[name])
+    SKIN:Bang('!UpdateMeter', 'MeterWg' .. name)
+  end
+end
+
 -- Settings controls. Shows the swatches of existing themes only.
 local function drawSettings()
   local current = var('Theme', 'Brown')
@@ -123,6 +171,9 @@ local function drawSettings()
   local fahrenheit = var('TempUnit', 'C'):upper() == 'F'
   pill('MeterTu1', 'MeterTuText1', not fahrenheit)
   pill('MeterTu2', 'MeterTuText2', fahrenheit)
+
+  readWidgets()
+  drawWidgets()
 end
 
 local function applyView()
@@ -207,6 +258,9 @@ function Update()
     -- Meters exist now (not yet in Initialize).
     started = true
     applyView()
+  elseif view == 'settings' and readWidgets() then
+    drawWidgets()
+    SKIN:Bang('!Redraw')
   end
   return 0
 end
@@ -251,4 +305,19 @@ function SetTempUnit(v)
   if v ~= 'C' and v ~= 'F' then return end
   write('TempUnit', v)
   applyAll()
+end
+
+-- !ToggleConfig acts on the real state, so a switch that is a moment
+-- behind (tray change, fast double click) cannot cause a bang on a
+-- skin that is not loaded. The next Update() corrects the display.
+function ToggleWidget(name)
+  for _, w in ipairs(WIDGETS) do
+    if w == name then
+      SKIN:Bang('!ToggleConfig', widgetConfig(name), name .. '.ini')
+      widgetOn[name] = not widgetOn[name]
+      drawWidgets()
+      SKIN:Bang('!Redraw')
+      return
+    end
+  end
 end
