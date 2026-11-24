@@ -31,6 +31,8 @@ FontFaceNum=Segoe UI
 FontWeightNum=600
 ; Weight of small uppercase titles and the AM/PM label.
 FontWeightTitle=600
+; Weight of **bold** text in the Memo card (Markdown view).
+FontWeightBold=700
 ; Multiplies every FontSize below (for fonts that draw small).
 ; Fixed text columns (Calendar WhenW, System RamDetailW,
 ; Network UnitW) grow with it too.
@@ -134,6 +136,8 @@ CalendarWidth=(280*#Scale#)
 CalendarHeight=(#SuiteScale#*#CalendarScale#*(323+1.78*(16+9+9)*#FontScale#))
 ; Tasks card (as tall as the Calendar, as wide as System/Network)
 TasksWidth=(300*#Scale#)
+; Memo card (as wide as the Clock)
+MemoWidth=(380*#Scale#)
 
 ; ---- Behaviour ----------------------------------------------
 ; Values at or above this percent turn ColorWarn (System skin).
@@ -179,6 +183,24 @@ TasksRefreshSeconds=300
 ; Tasks: font of the "Add task" text box. The box can only use
 ; fonts installed in Windows, not the bundled @Resources\Fonts.
 InputFontFace=Segoe UI
+; Memo: folder of the memo files (.md / .txt). Empty = @Resources\Memos.
+; The card's settings view writes it and MemoBackupFolder; characters
+; other than ASCII are stored as %XX (UTF-8), %NAME% is expanded.
+MemoFolder=
+; Memo: copies of each memo go here on save. Empty = no backups.
+MemoBackupFolder=
+; Memo: at most one backup per memo every this many minutes, and
+; how many backups of each memo to keep.
+MemoBackupMinutes=10
+MemoBackupKeep=20
+; Memo: lines shown (4-30); the card height follows.
+MemoRows=12
+; Memo: how often to look for changes made in another app, seconds.
+MemoCheckSeconds=3
+; Memo: app for the open button, e.g.
+;   C:\Program Files\Notepad++\notepad++.exe
+; (no quotes). Empty = the default app for .md / .txt.
+MemoEditor=
 
 ; ---- Internal (used by the shared styles) -------------------
 BgFill=#ColorBg#

@@ -33,13 +33,15 @@ MyWindowWidget/              스킨 루트 (= Rainmeter config 루트, 패키지
     Fonts/                   번들 폰트 (Jua, Gaegu, Emilys Candy, Gowun Dodum, Gowun Batang, Outfit TF) + *-OFL.txt
     Images/<테마>/           Texture.png, Trim.png (make-concept-art.py로 생성)
     Secrets.inc              실제 iCal 주소 (git 제외) / Secrets.example.inc 템플릿
+    Memos/                   Memo의 기본 메모 폴더 (git·패키지 제외)
     Cache/                   런타임 캐시 (calN.ics, NetToday.txt, tasks.*, weather.txt,
-                             gpu.txt/gpu.alive, clock.view, music.view, *.zpos) - git 제외
+                             gpu.txt/gpu.alive, clock.view, music.view, *.zpos, memo.*) - git 제외
     Scripts/                 Lua: Calendar, ICalParser, Music(접기/펼치기), Network, Settings(Clock 화면 전환+설정),
-                             Weather, System(GPU 값+드라이브 줄), Tasks, ZOrder(펼친 카드 Topmost)
+                             Weather, System(GPU 값+드라이브 줄), Tasks, ZOrder(펼친 카드 Topmost), Memo
                              PowerShell(RunCommand로 실행): GTasks.ps1 (Google Tasks OAuth/API),
-                             Weather.ps1 (위치·지명·날씨), GpuLoad.ps1 (GPU 사용률 상주 샘플러)
-  Clock/ System/ Network/ Music/ Calendar/ Tasks/   스킨 (.ini 하나씩)
+                             Weather.ps1 (위치·지명·날씨), GpuLoad.ps1 (GPU 사용률 상주 샘플러),
+                             Memo.ps1 (메모 백업, 폴더 선택 창)
+  Clock/ System/ Network/ Music/ Calendar/ Tasks/ Memo/   스킨 (.ini 하나씩)
 vendor/WebNowPlaying/        플러그인 DLL 32/64bit (v3.0.0-alpha.5, sha256은 SOURCE.md)
 tools/build-rmskin.ps1       dist/MyWindowWidget_<버전>.rmskin 생성
 tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
@@ -114,9 +116,15 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
 - **Lua 인코딩**: 기본은 ANSI(CP949)라서 이모지나 일부 문자가 깨집니다.
   - 스크립트 파일이 **UTF-16 LE(BOM)**이면 유니코드(UTF-8) 모드로 실행됩니다.
   - 4.5.28은 UTF-8 BOM을 인식하지 못합니다(`unexpected symbol` 오류).
-  - 그래서 `Calendar.lua`와 `Tasks.lua`만 UTF-16입니다.
+  - 그래서 `Calendar.lua`, `Tasks.lua`, `Weather.lua`, `Memo.lua`만 UTF-16입니다.
   - Rainmeter의 Lua는 5.1이라 `\u{2026}` 같은 이스케이프가 없습니다. UTF-16 스크립트에 문자를 그대로 씁니다. git에는 `.gitattributes`의 working-tree-encoding으로 UTF-8로 저장됩니다.
   - `dofile`로 불러오는 파일(ICalParser)은 ASCII로 유지합니다.
+- **Lua `io.open`은 비ASCII 경로를 열지 못합니다**(2026-11-25 확인). 유니코드 모드에서도 fopen에 UTF-8 바이트가 그대로 가서 한글 파일명이 실패합니다(`os.rename`도 같음). `io.popen`은 Rainmeter가 막아 두었습니다.
+  - 그래서 Memo는 Lua가 `Cache`의 ASCII 이름 파일만 읽고 쓰고, 메모 폴더와 주고받는 복사는 RunCommand(cmd.exe `copy`/`ren`/`dir`)가 합니다. `cmd /U`의 리디렉션 출력은 BOM 없는 UTF-16 LE입니다.
+- **`!SetOption`으로 넣은 사용자 글자의 `#Name#`은 변수로 펼쳐집니다**(2026-11-25, 글자 폭으로 확인). bang에서 한 번, 미터에서 또 한 번 처리해서 `#*Name*#` 이스케이프도 첫 단계에서 풀립니다. Memo는 `#` 뒤에 폭 없는 공백(U+200B)을 넣어 막고, 입력창에서 돌아온 글자에서는 지웁니다. Tasks 제목도 같은 문제가 있습니다(미수정).
+- **InputText**: 여러 줄 옵션은 없지만 Ctrl+Enter로 `\r\n`이 들어갑니다(문서). Memo는 이것을 여러 줄로 나눕니다.
+- **FileView**: 부모 measure는 `!CommandMeasure <부모> Update`를 줄 때만 디스크를 다시 읽습니다. `Type=FileDate`는 로캘 형식 문자열(`2026-11-25 오전 1:18:43`)이라 비교에만 씁니다. 한글 파일명의 `WildcardSearch`는 정상 동작합니다.
+- **PowerShell 5.1은 외부 프로그램에 빈 문자열 인수를 넘기지 않습니다.** `& Rainmeter.exe '!WriteKeyValue' ... ''`로는 값을 비울 수 없습니다(Lua `SKIN:Bang`에서는 됨).
 - **Lua에서 미터/measure를 다룰 때**: `Initialize()`에서는 아직 없는 섹션이 있을 수 있습니다. 첫 `Update()`에서 그리기와 활성화를 합니다.
 - **`SKIN:Bang` 인수는 `tostring`으로 넘깁니다.** 크기 변수는 `SKIN:ParseFormula(SKIN:ReplaceVariables('#Var#'))`로 숫자로 바꿉니다.
 - **MeterStyle에 넣은 옵션**(Path 정의, `Extend` 대상, 그라디언트)도 Shape 미터에서 정상적으로 읽힙니다.
@@ -198,10 +206,16 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
   - 상태에 따른 표시(커버, 재생/일시정지 아이콘, 진행 바, 반복 1)는 IfAction이 아니라 Lua가 화면을 보고 정합니다. 화면 그룹을 보이면 둘 다 보이는 문제를 피하려는 것입니다.
 - **펼친 카드는 Topmost**: Music 펼침과 Clock 설정 화면은 아래 카드를 덮으므로 열려 있는 동안 `!ZPos 1`, 닫으면 사용자의 원래 값으로 되돌립니다(ZOrder.lua). 원래 값이 이미 1 이상이면 건드리지 않습니다.
   - 그동안은 다른 앱 창 위에도 뜹니다. 위젯끼리만 올리는 방법은 외부 플러그인 없이는 찾지 못했습니다.
-- **위젯 켜기/끄기 (2026-11-18, 사용자 요청)**: Clock 설정 화면의 Widgets 구역(2열 스위치). System·Network·Music·Calendar·Tasks만 있고, 설정이 들어 있는 Clock은 뺐습니다.
+- **위젯 켜기/끄기 (2026-11-18, 사용자 요청)**: Clock 설정 화면의 Widgets 구역(2열 스위치). System·Network·Music·Calendar·Tasks·Memo만 있고, 설정이 들어 있는 Clock은 뺐습니다.
   - 상태의 기준은 Rainmeter.ini의 `Active`입니다(Variables.inc에 쓰지 않음, 전체 새로고침 없음). 설정 화면이 열려 있는 동안 매 업데이트마다 다시 읽어 트레이·관리 창 변경도 반영합니다.
   - Music을 6회 껐다 켜도 WebNowPlaying 충돌은 없었습니다(2026-11-18).
   - 위젯이 꺼진 상태에서 screenshot-skins.ps1을 돌리면 `!ZPos` 경고가 남으니 `-Configs`로 켜진 것만 넘깁니다.
+- **Memo (2026-11-25, 사용자 요청)**: 바탕화면 메모장. config `Memo`, 폭 380(`MemoWidth`), 줄 수 `MemoRows`(기본 12, 카드 높이가 따라감).
+  - 사용자가 정한 것: 줄 단위 편집(줄 클릭 = 수정, 비우면 삭제, 맨 아래 줄 추가), 여러 메모 전환(≡ 목록, + 새 메모, 이름 클릭 = 이름 바꾸기), md 모드는 간단 렌더링(제목·목록·체크박스 토글·굵게·인용·구분선·코드), MD/TXT 전환은 **표시만**(메모별로 `Cache\memo.state`에 기억), 열기는 기본 연결 앱(`MemoEditor`로 바꿈), 저장 폴더 기본은 위젯 폴더 안 `@Resources\Memos`, 백업은 저장할 때 버전 사본.
+  - 내가 정한 기본값: 저장 버튼 없이 즉시 저장, 백업은 메모마다 최소 10분 간격·20개 보관(`MemoBackupMinutes/Keep`), 폴더는 카드 설정 화면에서 Windows 폴더 선택 창(Memo.ps1 `-STA`)으로 고름, 다른 앱의 변경은 `MemoCheckSeconds`(3초)마다 FileView로 확인, 새 메모 확장자 기본 `.md`, 위젯에서 메모 삭제는 지원하지 않음.
+  - 폴더 경로는 `Variables.inc`(ANSI로 읽힘)에 `%XX`(UTF-8)로 저장합니다. `%NAME%` 환경 변수는 펼칩니다. 이름·경로에 `"`·`%`는 허용하지 않습니다(cmd 명령줄 보호).
+  - 파일 인코딩: UTF-8(BOM 유지), UTF-16 LE는 읽고 UTF-16으로 씁니다. 그 밖(ANSI)은 읽기 전용으로 보여 줍니다. 줄 끝(CRLF/LF)과 마지막 줄바꿈 유무를 유지합니다.
+  - 다른 앱의 변경과 겹칠 때: 줄 수정은 그사이 파일이 바뀌어 그 줄이 달라졌으면 저장하지 않습니다. 추가는 다시 읽은 내용 끝에 붙습니다.
 - **라이선스**: MIT (© 2026 leafbell-sii). WebNowPlaying(MIT) 고지는 패키지에 함께 넣습니다.
 
 ## 남은 일 / 아이디어
@@ -217,6 +231,9 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
   - 키 입력을 흉내 내는 테스트(SendKeys)는 쓰지 않습니다. 포커스가 다른 창에 있으면 사용자 창에 입력됩니다.
 - **Music 미검증 항목**: 재생 중일 때 일시정지 아이콘 전환과 진행 바 클릭 탐색은 아직 확인하지 못했습니다(일시정지 상태 표시는 확인함).
   - 접기/펼치기(2026-11-17)는 bang(`Toggle()`)으로만 눌러 봤습니다. Cafe 테마에서만 화면을 봤고, 실제 "Nothing playing" 상태는 Spotify를 끄지 않고 텍스트·미터를 bang으로 바꿔 크기만 확인했습니다.
+- **Memo 미검증 항목 (2026-11-25, 화면이 잠겨 있어서 bang으로만 확인)**
+  - 확인한 것: 목록, 한글 파일명 불러오기·저장·이름 바꾸기, 새 메모, md 렌더링 옵션(미터 값), 체크 토글, 줄 수정·삭제·추가, Ctrl+Enter 분할(`\r\n`), 따옴표·역슬래시, 외부 변경 감지, 한글 경로 백업·10분 간격·보관 개수, `BackupOff()`. 로그 오류 없음.
+  - 못 한 것: 화면 스크린샷(모양·위치), 실제 키보드 입력(특히 입력창에 `#Name#`을 쳤을 때 `$UserInput$` 경로에서 펼쳐지는지), ↗ 열기, 폴더 선택 창, 다른 테마에서의 모양.
 - **Calendar 미지원 반복 규칙**: `MONTHLY`/`YEARLY` + `BYDAY`("둘째 화요일"), `BYMONTHDAY`, `RDATE`는 첫 회차만 표시합니다.
 - **Calendar 시간대**: Asia/Seoul이 아닌 TZID는 로컬 시간으로 취급합니다(VTIMEZONE 미해석).
 - 명세의 선택 범위 밖이었던 것: GPU 온도, Clock 보조 타임존. (Disk·Weather·GPU 사용률은 2026-11-17에 추가)

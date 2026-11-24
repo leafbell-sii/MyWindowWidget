@@ -39,7 +39,7 @@ local ALPHAS = { 178, 217, 255 }   -- 70% / 85% / 100%
 -- Config <root>\<name> with the file <name>.ini; each has a switch
 -- MeterWg<name> in Clock.ini. The Clock is not listed: it holds
 -- these settings, so turning it off would leave no way back.
-local WIDGETS = { 'System', 'Network', 'Music', 'Calendar', 'Tasks' }
+local WIDGETS = { 'System', 'Network', 'Music', 'Calendar', 'Tasks', 'Memo' }
 
 local themes = {}
 local c = {}       -- colours

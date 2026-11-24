@@ -16,7 +16,7 @@
 param(
   [string]$Skin = '',
   [Parameter(Mandatory = $true)][string]$Out,
-  [string[]]$Configs = @('Clock', 'System', 'Network', 'Music', 'Calendar', 'Tasks'),
+  [string[]]$Configs = @('Clock', 'System', 'Network', 'Music', 'Calendar', 'Tasks', 'Memo'),
   [string]$Suite = 'MyWindowWidget'
 )
 

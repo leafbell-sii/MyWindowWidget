@@ -5,3 +5,6 @@
 @Resources/Cache/*
 !@Resources/Cache/.keep
 *.ics
+
+# Memo files in the default memo folder - personal notes, never commit
+@Resources/Memos/

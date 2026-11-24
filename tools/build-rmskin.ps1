@@ -16,7 +16,7 @@
 
   Left out of the package: the real Secrets.inc (replaced by the
   empty template), downloaded calendars / caches, .gitignore and
-  placeholder-only folders. Variables.inc is taken from git HEAD,
+  placeholder-only folders, the memos in @Resources\Memos. Variables.inc is taken from git HEAD,
   not the working copy (the Clock settings view edits the working copy).
 
   Do NOT install the result on a machine where Skins\MyWindowWidget is a
@@ -60,6 +60,7 @@ function Test-Excluded([string]$rel) {
   if ($r -like '*.ics') { return $true }
   if ($r -like '@Resources/Cache/*' -and $r -ne '@Resources/Cache/.keep') { return $true }
   if ($r -like '*/DownloadFile/*') { return $true }
+  if ($r -like '@Resources/Memos/*') { return $true }             # personal memos
   # Folders that only hold a placeholder.
   if ($r -eq '@Resources/Fonts/.keep' -or $r -eq '@Resources/Images/.keep') { return $true }
   return $false

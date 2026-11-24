@@ -10,6 +10,7 @@
 | **Music** | Spotify 지금 재생 중: 앨범 아트, 제목/아티스트, 진행 바, 재생 컨트롤. 접으면 Clock과 같은 높이, 펼치면 큰 커버와 전체 컨트롤 |
 | **Calendar** | 구글 캘린더 월 달력 + 다가오는 일정 5개 |
 | **Tasks** | 구글 할 일(Google Tasks) 목록. 마감일 순 정렬, 위젯에서 바로 추가·완료, 동기화 버튼과 마지막 동기화 시각. 목록 3개까지 한 카드에 나눠 표시 |
+| **Memo** | 바탕화면 메모장. 여러 메모(.md / .txt) 전환, 줄 단위로 바로 쓰고 고치기, Markdown / 텍스트 보기 전환, 다른 앱으로 열기, 백업 폴더 |
 
 모든 위젯은 따로 켜고 끄고 옮길 수 있습니다.
 
@@ -172,6 +173,52 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Documents\
 
 ---
 
+## 메모장 (Memo)
+
+바탕화면에 늘 떠 있는 메모장입니다. 메모는 보통의 `.md` / `.txt` 파일이라 다른 앱에서도 그대로 열고 고칠 수 있습니다.
+
+- 카드 켜기: Clock 설정 화면 → **Widgets** → **Memo**, 또는 관리 창 → `MyWindowWidget\Memo` → `Memo.ini` → **Load**
+- 메모 파일은 기본으로 `@Resources\Memos`에 저장됩니다. 카드의 설정에서 다른 폴더로 바꿀 수 있습니다.
+
+### 사용법
+
+위쪽 줄 (왼쪽부터):
+
+- **≡**: 메모 목록(최근에 고친 순). 이름을 누르면 그 메모로 바뀝니다. 아래 **+ New memo**로 새 메모.
+- **메모 이름**: 누르면 이름 바꾸기. 확장자를 쓰지 않으면 `.md`가 붙습니다.
+- **MD / TXT**: Markdown으로 보기 / 글자 그대로 보기. 파일은 바뀌지 않고, 메모마다 기억합니다(처음에는 확장자를 따름).
+- **+**: 새 메모. 이름을 쓰고 Enter. 같은 이름이 있으면 그 메모를 엽니다.
+- **↗**: 지금 메모를 다른 앱으로 열기. 기본은 Windows에서 `.md` / `.txt`에 연결된 앱이고, `Variables.inc`의 `MemoEditor`에 앱 경로를 넣으면 그 앱으로 엽니다.
+- **슬라이더 아이콘**: 메모 설정(메모 폴더, 백업 폴더, 열기 앱).
+
+본문:
+
+- **줄 클릭**: 그 줄 고치기(Markdown 기호까지 원문 그대로 나옴). 다 지우고 Enter를 누르면 그 줄이 삭제됩니다.
+- **+ Add a line**: 맨 끝에 줄 추가.
+- 입력창에서 **Ctrl+Enter**는 줄바꿈입니다. Enter는 저장, Esc나 바깥 클릭은 취소입니다.
+- **체크박스**(`- [ ]`) 클릭: 체크 / 해제
+- **마우스 휠**: 스크롤
+- 바꾼 내용은 바로 파일에 저장됩니다(저장 버튼 없음). 다른 앱에서 파일을 고치면 몇 초 안에 카드에 반영됩니다.
+
+Markdown 보기에서 꾸며지는 것: `#` 제목(3단계), `-` 목록(들여쓰기), `- [ ]` / `- [x]` 체크박스, `**굵게**`, `>` 인용, `---` 구분선, ` ``` ` 코드 블록. 그 밖의 문법은 글자 그대로 보입니다.
+
+### 백업
+
+메모 설정의 **Backup folder → Change**로 폴더를 고르면 백업이 켜집니다. **Turn off**로 끕니다.
+
+- 메모를 저장할 때 백업 폴더에 `이름_20261125-143000.md`처럼 날짜·시각을 붙인 사본을 만듭니다.
+- 같은 메모는 **10분에 한 번까지**만 사본을 만들고, 메모마다 **최근 20개**만 남깁니다(`MemoBackupMinutes`, `MemoBackupKeep`).
+- OneDrive나 Google Drive 폴더를 고르면 클라우드에도 백업됩니다.
+
+### 알아 둘 점
+
+- `.rmskin`을 다시 설치하면 설치기가 기존 위젯 폴더를 `Skins\@Backup`으로 옮깁니다. 기본 메모 폴더(`@Resources\Memos`)도 함께 옮겨지니, 메모는 그 안에서 찾을 수 있습니다. 걱정되면 메모 폴더를 위젯 밖(예: `문서\Memos`)으로 바꿔 두세요.
+- 파일은 **UTF-8**(또는 UTF-16)이어야 합니다. 예전 ANSI(CP949) 파일은 읽기 전용으로 표시되니, 메모장에서 UTF-8로 다시 저장하세요.
+- 메모 삭제는 위젯에서 할 수 없습니다(실수 방지). ≡ 목록에서 쓰지 않는 메모는 탐색기에서 지우세요(설정 → Memo folder → **Open**).
+- 파일 이름에는 `\ / : * ? " < > | %`를 쓸 수 없습니다.
+
+---
+
 ## 설정 바꾸기
 
 ### 설정 화면 (클릭으로)
@@ -186,7 +233,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Documents\
 - **Show seconds**: 초 표시 켜기·끄기
 - **Week starts on**: 달력 시작 요일 Mon / Sun
 - **Temperature**: 날씨 기온 단위 °C / °F
-- **Widgets**: System / Network / Music / Calendar / Tasks 켜기·끄기
+- **Widgets**: System / Network / Music / Calendar / Tasks / Memo 켜기·끄기
   - 설정이 들어 있는 Clock은 끌 수 없습니다.
   - 껐다 켜도 위치는 그대로이고, 켜짐 상태는 Rainmeter가 기억합니다. 트레이 메뉴나 관리 창에서 바꿔도 스위치에 반영됩니다.
 
@@ -217,6 +264,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\Documents\
 | `CalendarScale` | `1.5` | Calendar만 다른 위젯보다 몇 배 크게 그릴지 |
 | `CompactWidth` / `CompactHeight` | `300` / `138` | System·Network 카드 폭 / Network 카드 높이 |
 | `ClockWidth` | `380` | Clock 카드 폭(설정 화면도 같은 폭) |
+| `MemoFolder` | (비움) | 메모 폴더. 비우면 `@Resources\Memos`. 메모 설정 화면에서 고르면 한글 등은 `%EB%A9%94`처럼 저장됩니다(직접 쓸 때는 영문 경로나 `%USERPROFILE%\Memos`처럼) |
+| `MemoBackupFolder` | (비움) | 백업 폴더. 비우면 백업 안 함 |
+| `MemoBackupMinutes` / `MemoBackupKeep` | `10` / `20` | 같은 메모의 백업 간격(분) / 메모마다 남길 백업 수 |
+| `MemoRows` | `12` | Memo 카드에 보이는 줄 수(4~30). 카드 높이가 따라 바뀝니다 |
+| `MemoCheckSeconds` | `3` | 다른 앱에서 고친 내용을 확인하는 간격(초) |
+| `MemoEditor` | (비움) | ↗ 버튼으로 열 앱 경로(따옴표 없이). 비우면 기본 연결 앱 |
 
 ### 테마 색 바꾸기
 
