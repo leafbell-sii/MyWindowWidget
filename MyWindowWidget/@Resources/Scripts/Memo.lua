@@ -30,10 +30,15 @@
 --  Bangs (from the skin): Scroll(d), RowClick(i), MarkClick(i),
 --  AddClick(), ShowList(), ShowSettings(), Close(), ToggleMode(),
 --  NewMemo(), OpenRename(), OpenExternal(), Submit(text),
---  Pick(which), BackupOff(), OpenFolder(which), OnDone(), OnPicked()
+--  Pick(which), BackupOff(), OpenFolder(which), ToggleOpaque(),
+--  Hover(on), OnDone(), OnPicked()
+--
+--  Solid card: MemoOpaque=1 draws this card at 100% opacity whatever
+--  the suite BgAlpha is. The card fill is the variable BgFill (as in
+--  every skin), so the hover actions come here instead of #HoverIn#.
 -- =============================================================
 
-local MAX_ROWS = 30         -- MeterRow/MarkN in Memo.ini
+local MAX_ROWS = 31         -- MeterRow/MarkN in Memo.ini (30 lines + the add row)
 local BUSY_LIMIT = 45       -- seconds; MeasureRun Timeout is 30
 local SCROLL_STEP = 3
 local NOTICE_SECONDS = 6
@@ -50,7 +55,7 @@ local loaded = false        -- current memo read from disk
 local version = 0           -- bumped when lines are replaced from disk
 local modes = {}            -- name -> 'md' | 'txt'
 local top, listTop = 1, 1   -- first visible line / file
-local rowMap = {}           -- row -> line index (memo) or file index (list)
+local rowMap = {}           -- row -> line / file index, or 'add' / 'new' / 'note'
 local rowY = {}             -- row -> y of its centre
 local input                 -- what the text box is open for
 local queue, running, runSince = {}, nil, 0
@@ -60,6 +65,8 @@ local watchMissing = 0
 local lastWatch = 0
 local lastBackup = {}       -- name -> os.time() of the last backup run
 local notice, noticeUntil, noticeShown = '', 0, nil
+local opaque = false        -- MemoOpaque
+local hovered = false
 local started = false
 
 -- ---- small helpers ------------------------------------------
@@ -341,6 +348,15 @@ local function specs()
       out[i] = { kind = 'plain', text = raw, indent = 0 }
     end
   end
+  -- One more row right after the last line (the first row of an empty
+  -- memo), so adding happens where the text ends.
+  if current and loaded then
+    if info.readonly then
+      out[#out + 1] = { kind = 'note', text = 'Read-only: not UTF-8. Edit it in another app.', indent = 0 }
+    else
+      out[#out + 1] = { kind = 'add', text = '+ Add a line', indent = 0 }
+    end
+  end
   return out
 end
 
@@ -372,6 +388,27 @@ local function stripBold(t)
     return s
   end)
   return t, parts
+end
+
+-- ---- card opacity -------------------------------------------------
+
+local function cardAlpha(hover)
+  if opaque then return 255 end
+  return math.floor(num(hover and 'BgAlphaHover' or 'BgAlpha'))
+end
+
+-- Card fill now (hover or not) and the card art with it.
+local function applyAlpha()
+  local a = cardAlpha(hovered)
+  SKIN:Bang('!SetVariable', 'BgFill', var('ColorBgRGB') .. ',' .. a)
+  if started then
+    local art = cardAlpha(false)
+    set('MeterCardTexture', 'ImageAlpha', art)
+    set('MeterCardTrim', 'ImageAlpha', art)
+    SKIN:Bang('!UpdateMeter', 'MeterBg')
+    SKIN:Bang('!UpdateMeter', 'MeterCardTexture')
+    SKIN:Bang('!UpdateMeter', 'MeterCardTrim')
+  end
 end
 
 -- ---- drawing --------------------------------------------------
@@ -461,6 +498,8 @@ local function drawRow(r, sp, y, h)
   elseif sp.kind == 'quote' then color, style = c.secondary, 'Italic'
   elseif sp.kind == 'code' or sp.kind == 'fence' then color = c.secondary
   elseif sp.kind == 'current' then color = c.accent
+  elseif sp.kind == 'add' then color = c.muted
+  elseif sp.kind == 'note' then color = c.secondary
   end
 
   set(t, 'X', x)
@@ -504,7 +543,6 @@ local function statusText()
   for _, it in ipairs(queue) do
     if it.saving then return 'Saving…' end
   end
-  if view == 'memo' and info.readonly and loaded then return 'Read-only: not UTF-8' end
   return ''
 end
 
@@ -512,7 +550,8 @@ local function drawStatus()
   local s = statusText()
   if s == noticeShown then return false end
   noticeShown = s
-  set('MeterStatus', 'Text', s)
+  set('MeterStatus', 'Text', lit(s))
+  show('MeterStatus', s ~= '')
   return true
 end
 
@@ -522,55 +561,71 @@ local function drawMemo()
   top = math.max(1, math.min(top, mt))
   local r, y, i = 0, cfg.bodyY, top
   rowMap = {}
-  while i <= #lines and r < MAX_ROWS do
+  while i <= #sp and r < MAX_ROWS do
     local h = rowHeight(sp[i])
     if y + h > cfg.bodyY + cfg.bodyH + 0.5 then break end
     r = r + 1
-    rowMap[r], rowY[r] = i, y + h / 2
+    rowMap[r], rowY[r] = (i <= #lines) and i or sp[i].kind, y + h / 2
     drawRow(r, sp[i], y + h / 2, h)
     y = y + h
     i = i + 1
   end
   for k = r + 1, MAX_ROWS do hideRow(k) end
-  drawScroll(top, #lines, r)
+  drawScroll(top, #sp, r)
 
   local empty = ''
   if not current then
     empty = listed and 'No memos yet. Click + to start one.' or 'Loading…'
   elseif not loaded then
     empty = 'Loading…'
-  elseif #lines == 0 then
-    empty = 'Empty memo'
   end
   set('MeterEmpty', 'Text', empty)
-  set('MeterAdd', 'Text', current and loaded and not info.readonly and '+ Add a line' or '')
 end
 
 local function drawList()
   local visible = math.floor(cfg.bodyH / cfg.rowH)
-  listTop = math.max(1, math.min(listTop, #files - visible + 1))
+  -- The files, then "+ New memo" right after the last one.
+  local count = listed and #files + 1 or 0
+  listTop = math.max(1, math.min(listTop, count - visible + 1))
   rowMap = {}
   local r = 0
-  for i = listTop, math.min(#files, listTop + visible - 1) do
+  for i = listTop, math.min(count, listTop + visible - 1) do
     if r >= MAX_ROWS then break end
     r = r + 1
-    rowMap[r] = i
-    local name = files[i]
-    local sp = { kind = name == current and 'current' or 'file', text = name, indent = 0 }
-    drawRow(r, sp, cfg.bodyY + (r - 0.5) * cfg.rowH, cfg.rowH)
-    if sp.kind == 'file' then
+    local sp
+    if i <= #files then
+      rowMap[r] = i
+      sp = { kind = files[i] == current and 'current' or 'file', text = files[i], indent = 0 }
+    else
+      rowMap[r] = 'new'
+      sp = { kind = 'add', text = '+ New memo', indent = 0 }
+    end
+    rowY[r] = cfg.bodyY + (r - 0.5) * cfg.rowH
+    drawRow(r, sp, rowY[r], cfg.rowH)
+    if sp.kind ~= 'current' then
       -- Keep the names in one column with the marked current memo.
       set('MeterRow' .. r, 'X', cfg.pad + cfg.markW)
       set('MeterRow' .. r, 'W', cfg.cardW - 2 * cfg.pad - cfg.markW - cfg.scrollW)
     end
   end
   for k = r + 1, MAX_ROWS do hideRow(k) end
-  drawScroll(listTop, #files, r)
+  drawScroll(listTop, count, r)
   set('MeterEmpty', 'Text', #files == 0 and (listed and 'No memos in this folder.' or 'Loading…') or '')
-  set('MeterAdd', 'Text', '+ New memo')
+end
+
+local function drawSwitch(meter, on)
+  local r = cfg.trackH / 2
+  local knobR = r - 3 * cfg.scale
+  local cx = on and (cfg.trackW - r) or r
+  set(meter, 'Shape', string.format(
+    'Rectangle 0.5,0.5,%.2f,%.2f,%.2f | Fill Color %s | StrokeWidth 1 | Stroke Color %s',
+    cfg.trackW - 1, cfg.trackH - 1, r - 0.5, on and c.accent or c.bgAlt, on and c.accent or c.border))
+  set(meter, 'Shape2', string.format('Ellipse %.2f,%.2f,%.2f | Fill Color %s | StrokeWidth 0',
+    cx, r, knobR, on and c.onAccent or c.secondary))
 end
 
 local function drawSettings()
+  drawSwitch('MeterSetSolid', opaque)
   for k = 1, MAX_ROWS do hideRow(k) end
   show('MeterScroll', false)
   set('MeterEmpty', 'Text', '')
@@ -581,7 +636,7 @@ local function drawSettings()
   set('MeterSetBackupPath', 'FontColor', backupDir ~= '' and c.text or c.secondary)
   set('MeterBtnBackupOffText', 'FontColor', backupDir ~= '' and c.text or c.muted)
   set('MeterSetBackupNote', 'Text', string.format(
-    'Copied on save, at most every %d min. Keeps the last %d per memo.', cfg.backupMinutes, cfg.backupKeep))
+    'Copied on save, every %d min at most. Keeps %d per memo.', cfg.backupMinutes, cfg.backupKeep))
   set('MeterSetEditorPath', 'Text', editor ~= '' and lit(editor) or 'Default app for the file type')
   set('MeterSetEditorPath', 'ToolTipText', lit(editor))
 end
@@ -591,7 +646,6 @@ local function draw()
   SKIN:Bang(memo and '!ShowMeterGroup' or '!HideMeterGroup', 'MemoHead')
   SKIN:Bang(memo and '!HideMeterGroup' or '!ShowMeterGroup', 'PanelHead')
   SKIN:Bang(view == 'settings' and '!ShowMeterGroup' or '!HideMeterGroup', 'SetView')
-  SKIN:Bang(view == 'settings' and '!HideMeterGroup' or '!ShowMeterGroup', 'AddRow')
 
   if memo then
     set('MeterName', 'Text', lit(current or 'Memo'))
@@ -748,7 +802,7 @@ end
 
 local function openInput(kind, y, default, extra)
   input = { kind = kind, version = version, line = extra, text = default }
-  set('MeasureMemoInput', 'Y', math.floor(y - (cfg.rowH - 2 * cfg.scale) / 2))
+  set('MeasureMemoInput', 'Y', math.floor(y - cfg.inputLineH / 2))
   set('MeasureMemoInput', 'DefaultValue', lit(default))
   SKIN:Bang('!UpdateMeasure', 'MeasureMemoInput')
   SKIN:Bang('!CommandMeasure', 'MeasureMemoInput', 'ExecuteBatch 1')
@@ -814,9 +868,10 @@ function Initialize()
   cfg.scrollW = num('ScrollW')
   cfg.bodyY = num('BodyY')
   cfg.bodyH = num('BodyH')
-  cfg.addY = num('AddY')
-  cfg.addH = num('AddH')
   cfg.headCY = num('HeadCY')
+  cfg.inputLineH = num('InputLineH')
+  cfg.trackW = num('TrackW')
+  cfg.trackH = num('TrackH')
   cfg.fontM = num('FontSizeM')
   cfg.fontL = num('FontSizeL')
   cfg.weightTitle = var('FontWeightTitle', '600')
@@ -831,7 +886,10 @@ function Initialize()
   c.accent = var('ColorAccent')
   c.border = var('ColorBorder')
   c.onAccent = var('ColorOnAccent')
+  c.bgAlt = var('ColorBgAlt')
 
+  opaque = var('MemoOpaque', '0') == '1'
+  applyAlpha()
   readSettings()
   loadState()
 end
@@ -841,6 +899,7 @@ function Update()
   if not started then
     -- Meters exist now (not yet in Initialize).
     started = true
+    applyAlpha()
     draw()
     list(settleCurrent)
     return 0
@@ -907,8 +966,17 @@ function Scroll(d)
 end
 
 function RowClick(r)
-  local i = rowMap[tonumber(r)]
-  if not i then return end
+  r = tonumber(r)
+  local i = rowMap[r]
+  if not i or i == 'note' then return end
+  if i == 'add' then
+    if view == 'memo' and editable() then openInput('add', rowY[r], '') end
+    return
+  end
+  if i == 'new' then
+    openInput('new', rowY[r], '')
+    return
+  end
   if view == 'list' then
     view = 'memo'
     if files[i] ~= current then openMemo(files[i]) end
@@ -916,12 +984,12 @@ function RowClick(r)
     return
   end
   if view ~= 'memo' or not editable() then return end
-  openInput('edit', rowY[tonumber(r)], lines[i], i)
+  openInput('edit', rowY[r], lines[i], i)
 end
 
 function MarkClick(r)
   local i = rowMap[tonumber(r)]
-  if view ~= 'memo' or not i then return RowClick(r) end
+  if view ~= 'memo' or type(i) ~= 'number' then return RowClick(r) end
   local raw = lines[i]
   local toggled, n = raw:gsub('^([ \t]*[-*+]%s+%[)([ xX])(%])', function(a, b, e)
     return a .. (b == ' ' and 'x' or ' ') .. e
@@ -933,10 +1001,14 @@ function MarkClick(r)
   draw()
 end
 
+-- Scrolls to the end and opens the box on the "+ Add a line" row.
 function AddClick()
-  if view == 'list' then return NewMemo() end
   if view ~= 'memo' or not editable() then return end
-  openInput('add', cfg.addY + cfg.addH / 2, '')
+  top = math.huge
+  draw()
+  for r, i in pairs(rowMap) do
+    if i == 'add' then return openInput('add', rowY[r], '') end
+  end
 end
 
 function ShowList()
@@ -968,7 +1040,7 @@ function ToggleMode()
 end
 
 function NewMemo()
-  openInput('new', view == 'memo' and cfg.headCY or cfg.addY + cfg.addH / 2, '')
+  openInput('new', cfg.headCY, '')
 end
 
 function OpenRename()
@@ -1080,6 +1152,19 @@ function OnPicked()
     list(settleCurrent)
   end
   draw()
+end
+
+function ToggleOpaque()
+  opaque = not opaque
+  writeVar('MemoOpaque', opaque and '1' or '0')
+  applyAlpha()
+  draw()
+end
+
+function Hover(on)
+  hovered = tonumber(on) == 1
+  applyAlpha()
+  SKIN:Bang('!Redraw')
 end
 
 function BackupOff()

@@ -123,6 +123,8 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
   - 그래서 Memo는 Lua가 `Cache`의 ASCII 이름 파일만 읽고 쓰고, 메모 폴더와 주고받는 복사는 RunCommand(cmd.exe `copy`/`ren`/`dir`)가 합니다. `cmd /U`의 리디렉션 출력은 BOM 없는 UTF-16 LE입니다.
 - **`!SetOption`으로 넣은 사용자 글자의 `#Name#`은 변수로 펼쳐집니다**(2026-11-25, 글자 폭으로 확인). bang에서 한 번, 미터에서 또 한 번 처리해서 `#*Name*#` 이스케이프도 첫 단계에서 풀립니다. Memo는 `#` 뒤에 폭 없는 공백(U+200B)을 넣어 막고, 입력창에서 돌아온 글자에서는 지웁니다. Tasks 제목도 같은 문제가 있습니다(미수정).
 - **InputText**: 여러 줄 옵션은 없지만 Ctrl+Enter로 `\r\n`이 들어갑니다(문서). Memo는 이것을 여러 줄로 나눕니다.
+  - 4.5.28의 InputText는 내장 measure입니다(`Library/MeasureInputText.cpp`, 별도 플러그인 저장소 없음). 폰트는 미터처럼 96 DPI 기준(`FontSize*scale*96/72`)이고, 편집 칸 높이는 `Max(H, 폰트 tmHeight)`, 상자가 그 아래를 자릅니다.
+  - 한글은 Segoe UI의 줄 높이보다 아래로 내려가서, `H`가 줄 높이(약 `FontLineH*FontSizeM`)에 딱 맞으면 아랫부분이 잘려 보입니다(2026-11-25, 사용자 보고). Memo는 상자 위쪽을 줄 글자 위치에 두고 `0.5*FontSizeM`만큼 더 높게 엽니다. Tasks의 추가 입력창(`SecHeadH-4*Scale`)도 같은 문제가 있을 수 있습니다.
 - **FileView**: 부모 measure는 `!CommandMeasure <부모> Update`를 줄 때만 디스크를 다시 읽습니다. `Type=FileDate`는 로캘 형식 문자열(`2026-11-25 오전 1:18:43`)이라 비교에만 씁니다. 한글 파일명의 `WildcardSearch`는 정상 동작합니다.
 - **PowerShell 5.1은 외부 프로그램에 빈 문자열 인수를 넘기지 않습니다.** `& Rainmeter.exe '!WriteKeyValue' ... ''`로는 값을 비울 수 없습니다(Lua `SKIN:Bang`에서는 됨).
 - **Lua에서 미터/measure를 다룰 때**: `Initialize()`에서는 아직 없는 섹션이 있을 수 있습니다. 첫 `Update()`에서 그리기와 활성화를 합니다.
@@ -214,6 +216,8 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
   - 사용자가 정한 것: 줄 단위 편집(줄 클릭 = 수정, 비우면 삭제, 맨 아래 줄 추가), 여러 메모 전환(≡ 목록, + 새 메모, 이름 클릭 = 이름 바꾸기), md 모드는 간단 렌더링(제목·목록·체크박스 토글·굵게·인용·구분선·코드), MD/TXT 전환은 **표시만**(메모별로 `Cache\memo.state`에 기억), 열기는 기본 연결 앱(`MemoEditor`로 바꿈), 저장 폴더 기본은 위젯 폴더 안 `@Resources\Memos`, 백업은 저장할 때 버전 사본.
   - 내가 정한 기본값: 저장 버튼 없이 즉시 저장, 백업은 메모마다 최소 10분 간격·20개 보관(`MemoBackupMinutes/Keep`), 폴더는 카드 설정 화면에서 Windows 폴더 선택 창(Memo.ps1 `-STA`)으로 고름, 다른 앱의 변경은 `MemoCheckSeconds`(3초)마다 FileView로 확인, 새 메모 확장자 기본 `.md`, 위젯에서 메모 삭제는 지원하지 않음.
   - 폴더 경로는 `Variables.inc`(ANSI로 읽힘)에 `%XX`(UTF-8)로 저장합니다. `%NAME%` 환경 변수는 펼칩니다. 이름·경로에 `"`·`%`는 허용하지 않습니다(cmd 명령줄 보호).
+  - **불투명 스위치 (2026-11-25, 사용자 요청: 글자가 잘 안 보임)**: 메모 설정 화면 맨 위 `Solid background (100%)` → `MemoOpaque=1`이면 이 카드만 알파 255(카드 그림 `ImageAlpha` 포함). 스킨에서 `BgAlpha`를 다시 정의하는 대신 Lua가 `BgFill`을 정하고, 그래서 Memo의 hover 액션은 `#HoverIn#`이 아니라 `Hover(1|0)`입니다.
+  - **"+ Add a line"은 마지막 줄 바로 다음 행** (2026-11-25, 사용자 요청): 아래 고정 줄을 없애고 본문 목록의 마지막 항목으로 그립니다(빈 메모면 첫 줄, 스크롤에 따라 움직임). 그래서 본문은 `MemoRows+1`행, 줄 미터는 31벌입니다. 목록 화면의 "+ New memo"도 같은 방식입니다. 읽기 전용 파일이면 그 자리에 안내 문구가 나옵니다. 상태 문구(`Saving…`, 알림)는 본문 오른쪽 아래의 작은 태그(`MeterStatus`, 있을 때만 보임)입니다.
   - 파일 인코딩: UTF-8(BOM 유지), UTF-16 LE는 읽고 UTF-16으로 씁니다. 그 밖(ANSI)은 읽기 전용으로 보여 줍니다. 줄 끝(CRLF/LF)과 마지막 줄바꿈 유무를 유지합니다.
   - 다른 앱의 변경과 겹칠 때: 줄 수정은 그사이 파일이 바뀌어 그 줄이 달라졌으면 저장하지 않습니다. 추가는 다시 읽은 내용 끝에 붙습니다.
 - **라이선스**: MIT (© 2026 leafbell-sii). WebNowPlaying(MIT) 고지는 패키지에 함께 넣습니다.
@@ -231,9 +235,10 @@ tools/dev/                   read-rainmeter-log.ps1, screenshot-skins.ps1,
   - 키 입력을 흉내 내는 테스트(SendKeys)는 쓰지 않습니다. 포커스가 다른 창에 있으면 사용자 창에 입력됩니다.
 - **Music 미검증 항목**: 재생 중일 때 일시정지 아이콘 전환과 진행 바 클릭 탐색은 아직 확인하지 못했습니다(일시정지 상태 표시는 확인함).
   - 접기/펼치기(2026-11-17)는 bang(`Toggle()`)으로만 눌러 봤습니다. Cafe 테마에서만 화면을 봤고, 실제 "Nothing playing" 상태는 Spotify를 끄지 않고 텍스트·미터를 bang으로 바꿔 크기만 확인했습니다.
-- **Memo 미검증 항목 (2026-11-25, 화면이 잠겨 있어서 bang으로만 확인)**
+- **Memo 미검증 항목 (2026-11-25, 처음에는 화면이 잠겨 있어서 bang으로만 확인)**
   - 확인한 것: 목록, 한글 파일명 불러오기·저장·이름 바꾸기, 새 메모, md 렌더링 옵션(미터 값), 체크 토글, 줄 수정·삭제·추가, Ctrl+Enter 분할(`\r\n`), 따옴표·역슬래시, 외부 변경 감지, 한글 경로 백업·10분 간격·보관 개수, `BackupOff()`. 로그 오류 없음.
-  - 못 한 것: 화면 스크린샷(모양·위치), 실제 키보드 입력(특히 입력창에 `#Name#`을 쳤을 때 `$UserInput$` 경로에서 펼쳐지는지), ↗ 열기, 폴더 선택 창, 다른 테마에서의 모양.
+  - 나중에 확인한 것: Lofi 테마에서 메모 화면·설정 화면 스크린샷, 사용자가 폴더 선택 창으로 메모 폴더를 바꿈(한글 경로), 불투명 스위치(켜기·끄기·새로고침 후 유지).
+  - 못 한 것: 한글 입력창 높이 수정(2026-11-25) 후의 모양, 실제 키보드 입력(특히 입력창에 `#Name#`을 쳤을 때 `$UserInput$` 경로에서 펼쳐지는지), ↗ 열기, 폴더 선택 창, 다른 테마에서의 모양.
 - **Calendar 미지원 반복 규칙**: `MONTHLY`/`YEARLY` + `BYDAY`("둘째 화요일"), `BYMONTHDAY`, `RDATE`는 첫 회차만 표시합니다.
 - **Calendar 시간대**: Asia/Seoul이 아닌 TZID는 로컬 시간으로 취급합니다(VTIMEZONE 미해석).
 - 명세의 선택 범위 밖이었던 것: GPU 온도, Clock 보조 타임존. (Disk·Weather·GPU 사용률은 2026-11-17에 추가)

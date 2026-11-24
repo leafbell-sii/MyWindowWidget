@@ -197,6 +197,9 @@ MemoBackupKeep=20
 MemoRows=12
 ; Memo: how often to look for changes made in another app, seconds.
 MemoCheckSeconds=3
+; Memo: 1 = this card at 100% opacity (the other cards keep BgAlpha).
+; The switch in the card's settings view writes it.
+MemoOpaque=0
 ; Memo: app for the open button, e.g.
 ;   C:\Program Files\Notepad++\notepad++.exe
 ; (no quotes). Empty = the default app for .md / .txt.
